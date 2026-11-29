@@ -1,12 +1,17 @@
-import cv2
 import numbers
+
+import cv2
 import numpy as np
 
-from .config import layer_config
+from layers.config import layer_config
+
+
+def is_image_path(path: str) -> bool:
+    return cv2.haveImageReader(path)
 
 
 class InputLayer:
-    def __init__(self, width=None, height=None):
+    def __init__(self, width: int = None, height: int = None):
         self.config: dict = layer_config.get_input_config()
         self.width: int = 0
         self.height: int = 0

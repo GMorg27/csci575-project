@@ -1,4 +1,6 @@
 {
+    "labels": ["neutral", "happy", "sad", "angry"],
+    "keywords": ["sunglasses"],
     "dataset_path": "dataset",
     "test_split": 0.2,
     "val_split": 0.2 

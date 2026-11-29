@@ -10,11 +10,17 @@ class Config:
         self.dataset_path: str = ""
         self.test_split: float = 0.0
         self.val_split: float = 0.0
+        self.labels: list = []
+        self.keywords: list = []
 
     def load_config(self, path: str):
         try:
             with open(path, "r", encoding="utf-8") as file:
                 config = json.load(file)
+                if config["labels"]:
+                    self.labels = config["labels"]
+                if config["keywords"]:
+                    self.keywords = config["keywords"]
                 if config["dataset_path"]:
                     self.test_split = config["dataset_path"]
                 if config["test_split"]:
@@ -23,6 +29,12 @@ class Config:
                     self.val_split = config["val_split"]
         except Exception as e:
             print(f"Error: Cannot open file {path}; exception is {e}")
+
+    def get_labels(self) -> list:
+        return self.labels
+
+    def get_keywords(self) -> list:
+        return self.keywords
 
     def get_dataset_path(self) -> str:
         return self.dataset_path
