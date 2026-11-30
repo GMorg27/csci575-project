@@ -7,7 +7,6 @@ CONFIG_PATH = Path(__file__).parent / "config.json"
 
 class Config:
     def __init__(self):
-        self.dataset_path: str = ""
         self.test_split: float = 0.0
         self.val_split: float = 0.0
         self.labels: list = []
@@ -17,12 +16,10 @@ class Config:
         try:
             with open(path, "r", encoding="utf-8") as file:
                 config = json.load(file)
-                if "laabels" in config:
+                if "labels" in config:
                     self.labels = config["labels"]
                 if "keywords" in config:
                     self.keywords = config["keywords"]
-                if "dataset_path" in config:
-                    self.test_split = config["dataset_path"]
                 if "test_split" in config:
                     self.test_split = config["test_split"]
                 if "val_split" in config:
@@ -35,9 +32,6 @@ class Config:
 
     def get_keywords(self) -> list:
         return self.keywords
-
-    def get_dataset_path(self) -> str:
-        return self.dataset_path
 
     def get_test_split(self) -> float:
         return self.test_split
