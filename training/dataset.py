@@ -33,13 +33,13 @@ class Dataset():
         self._load_paths()
 
     def split(
-            self,
-            input_layer: InputLayer,
-            test_split: float = None,
-            val_split: float = None,
-            stratify: bool = True,
-            random_state: int = 42
-        ) -> tuple:
+        self,
+        input_layer: InputLayer,
+        test_split: float = None,
+        val_split: float = None,
+        stratify: bool = True,
+        random_state: int = 42
+    ) -> tuple:
         if test_split is None or test_split <= 0 or test_split >= 1:
             test_split = training_config.get_test_split()
         if val_split is None or val_split <= 0 or val_split >= 1:
@@ -61,9 +61,9 @@ class Dataset():
         )
 
         # Process each image through input layer
-        X_train = np.array([input_layer.preprocess(path) for path in train_paths])
-        X_val = np.array([input_layer.preprocess(path) for path in val_paths])
-        X_test = np.array([input_layer.preprocess(path) for path in test_paths])
+        X_train = np.array([input_layer.forward(path) for path in train_paths])
+        X_val = np.array([input_layer.forward(path) for path in val_paths])
+        X_test = np.array([input_layer.forward(path) for path in test_paths])
         y_train = self._encode_labels(train_paths)
         y_val = self._encode_labels(val_paths)
         y_test = self._encode_labels(test_paths)

@@ -16,21 +16,9 @@ class InputLayer:
         self.width: int = 0
         self.height: int = 0
 
-        if isinstance(width, numbers.Real) and int(width) >= 0:
-            self.width = int(width)
-        elif self.config["width"]:
-            self.width = self.config["width"]
-        else:
-            print("Error: Input layer width config not found")
+        self._initialize_params(width, height)
 
-        if isinstance(height, numbers.Real) and int(height) >= 0:
-            self.height = int(height)
-        elif self.config["height"]:
-            self.height = self.config["height"]
-        else:
-            print("Error: Input layer height config not found")
-
-    def preprocess(self, path: str) -> np.ndarray:
+    def forward(self, path: str) -> np.ndarray:
         # Load image
         image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
         if image is None:
@@ -57,3 +45,18 @@ class InputLayer:
         canvas = canvas.astype(np.float32) / 255.0
 
         return canvas
+
+    def _initialize_params(self, width: int, height: int):
+        if isinstance(width, numbers.Real) and int(width) > 0:
+            self.width = int(width)
+        elif "width" in self.config and isinstance(self.config["width"], numbers.Real) and int(self.config["width"]) > 0:
+            self.width = int(self.config["width"])
+        else:
+            raise ValueError("Input layer width config not valid")
+
+        if isinstance(height, numbers.Real) and int(height) > 0:
+            self.height = int(height)
+        elif "height" in self.config and isinstance(self.config["height"], numbers.Real) and int(self.config["height"]) > 0:
+            self.height = int(self.config["height"])
+        else:
+            raise ValueError("Input layer height config not valid")

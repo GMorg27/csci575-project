@@ -1,0 +1,59 @@
+import matplotlib.pyplot as plt
+import sys
+
+import numpy as np
+
+from layers.input_layer import InputLayer
+from layers.convolutional_layer import ConvolutionalLayer
+
+
+def visualize(image: np.ndarray, title: str):
+    plt.figure(title)
+    plt.imshow(image, cmap="gray", vmin=0, vmax=1)
+    plt.axis("off")
+    plt.show()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python -m tests.layers_test <image_path>")
+        sys.exit(1)
+
+    path = sys.argv[1]
+    input_layer = InputLayer()
+    input_output = input_layer.forward(path)
+    visualize(input_output, "Input layer")
+
+    # Horizontal edge detection kernel
+    kernel = np.array([
+        [-1, -2, -1],
+        [ 0,  0,  0],
+        [ 1,  2,  1]
+    ])
+    convolutional_layer = ConvolutionalLayer(
+        num_filters=16,
+        kernel_size=3,
+        stride=1,
+        padding="same",
+        random_state=42,
+        default_kernel=kernel
+    )
+    convolutional_output = convolutional_layer.forward(input_output)
+    visualize(convolutional_output[0], "Convolutional layer (horizontal edge detection)")
+
+    # Vertical edge detection kernel
+    kernel = np.array([
+        [-1,  0,  1],
+        [-2,  0,  2],
+        [-1,  0,  1]
+    ])
+    convolutional_layer = ConvolutionalLayer(
+        num_filters=16,
+        kernel_size=3,
+        stride=1,
+        padding="same",
+        random_state=42,
+        default_kernel=kernel
+    )
+    convolutional_output = convolutional_layer.forward(input_output)
+    visualize(convolutional_output[0], "Convolutional layer (vertical edge detection)")

@@ -2,5 +2,11 @@
     "input": {
         "width": 64,
         "height": 64
+    },
+    "convolutional": {
+        "num_filters": 16,
+        "kernel_size": 3,
+        "stride": 1,
+        "padding": "same"
     }
 }

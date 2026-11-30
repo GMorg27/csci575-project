@@ -17,15 +17,15 @@ class Config:
         try:
             with open(path, "r", encoding="utf-8") as file:
                 config = json.load(file)
-                if config["labels"]:
+                if "laabels" in config:
                     self.labels = config["labels"]
-                if config["keywords"]:
+                if "keywords" in config:
                     self.keywords = config["keywords"]
-                if config["dataset_path"]:
+                if "dataset_path" in config:
                     self.test_split = config["dataset_path"]
-                if config["test_split"]:
+                if "test_split" in config:
                     self.test_split = config["test_split"]
-                if config["val_split"]:
+                if "val_split" in config:
                     self.val_split = config["val_split"]
         except Exception as e:
             print(f"Error: Cannot open file {path}; exception is {e}")
