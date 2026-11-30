@@ -12,5 +12,11 @@
     "activation": {
         "activation": "relu",
         "alpha": 0.01
+    },
+    "pooling": {
+        "pooling": "max",
+        "kernel_size": 2,
+        "stride": 2,
+        "padding": "same"
     }
 }

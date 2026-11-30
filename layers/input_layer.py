@@ -47,16 +47,16 @@ class InputLayer:
         return canvas
 
     def _initialize_params(self, width: int, height: int):
-        if isinstance(width, numbers.Real) and int(width) > 0:
-            self.width = int(width)
-        elif "width" in self.config and isinstance(self.config["width"], numbers.Real) and int(self.config["width"]) > 0:
-            self.width = int(self.config["width"])
+        if isinstance(width, numbers.Integral) and width > 0:
+            self.width = width
+        elif "width" in self.config and isinstance(self.config["width"], numbers.Integral) and self.config["width"] > 0:
+            self.width = self.config["width"]
         else:
             raise ValueError("Input layer width config not valid")
 
-        if isinstance(height, numbers.Real) and int(height) > 0:
-            self.height = int(height)
-        elif "height" in self.config and isinstance(self.config["height"], numbers.Real) and int(self.config["height"]) > 0:
-            self.height = int(self.config["height"])
+        if isinstance(height, numbers.Integral) and height > 0:
+            self.height = height
+        elif "height" in self.config and isinstance(self.config["height"], numbers.Integral) and self.config["height"] > 0:
+            self.height = self.config["height"]
         else:
             raise ValueError("Input layer height config not valid")

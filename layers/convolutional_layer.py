@@ -6,6 +6,9 @@ from numpy.random import Generator
 from layers.config import layer_config
 
 
+SUPPORTED_PADDINGS = ("same", "valid")
+
+
 class ConvolutionalLayer():
     def __init__(
         self,
@@ -48,6 +51,9 @@ class ConvolutionalLayer():
             output[i] = self._apply_filter(self.filters[i], self.biases[i], padded_img, output_h, output_w)
         return output
 
+    def backward(self, gradient: np.ndarray) -> np.ndarray:
+        pass # TODO
+
     def _apply_padding(self, image: np.ndarray) -> np.ndarray:
         if self.padding == "same":
             h, w = image.shape
@@ -60,7 +66,8 @@ class ConvolutionalLayer():
             pad_left = pad_w // 2
             pad_right = pad_w - pad_left
             return np.pad(image, ((pad_top, pad_bottom), (pad_left, pad_right)))
-        return image
+        elif self.padding == "valid":
+            return image
 
     def _apply_filter(
         self,
@@ -71,7 +78,7 @@ class ConvolutionalLayer():
         output_w: int
     ) -> np.ndarray:
         img_h, img_w = image.shape
-        output = np.zeros((output_h, output_w))
+        output = np.zeros((output_h, output_w), dtype=image.dtype)
         h = 0
         i = 0
         while h <= img_h - self.kernel_size:
@@ -79,8 +86,7 @@ class ConvolutionalLayer():
             j = 0
             while w <= img_w - self.kernel_size:
                 region = image[h:h+self.kernel_size, w:w+self.kernel_size]
-                value = np.sum(region * kernel) + bias
-                output[i][j] = value
+                output[i][j] = np.sum(region * kernel) + bias
                 w += self.stride
                 j += 1
             h += self.stride
@@ -94,32 +100,34 @@ class ConvolutionalLayer():
         return 1.0
 
     def _initialize_params(self, num_filters: int, kernel_size: int, stride: int, padding: str):
-        if isinstance(num_filters, numbers.Real) and int(num_filters) > 0:
-            self.num_filters = int(num_filters)
-        elif "num_filters" in self.config and isinstance(self.config["num_filters"], numbers.Real) and int(self.config["num_filters"]) > 0:
-            self.num_filters = int(self.config["num_filters"])
+        if isinstance(num_filters, numbers.Integral) and num_filters > 0:
+            self.num_filters = num_filters
+        elif "num_filters" in self.config and isinstance(self.config["num_filters"], numbers.Integral) and self.config["num_filters"] > 0:
+            self.num_filters = self.config["num_filters"]
         else:
             raise ValueError("Convolutional layer num_filters config not valid")
 
-        if isinstance(kernel_size, numbers.Real) and int(kernel_size) > 0:
-            self.kernel_size = int(kernel_size)
-        elif "kernel_size" in self.config and isinstance(self.config["kernel_size"], numbers.Real) and int(self.config["kernel_size"]) > 0:
-            self.kernel_size = int(self.config["kernel_size"])
+        if isinstance(kernel_size, numbers.Integral) and kernel_size > 0:
+            self.kernel_size = kernel_size
+        elif "kernel_size" in self.config and isinstance(self.config["kernel_size"], numbers.Integral) and self.config["kernel_size"] > 0:
+            self.kernel_size = self.config["kernel_size"]
         else:
             raise ValueError("Convolutional layer kernel_size config not valid")
         if self.kernel_size % 2 == 0:
             raise ValueError("Convolutional layer kernel_size should be odd")
 
-        if isinstance(stride, numbers.Real) and int(stride) > 0:
-            self.stride = int(stride)
-        elif "stride" in self.config and isinstance(self.config["stride"], numbers.Real) and int(self.config["stride"]) > 0:
-            self.stride = int(self.config["stride"])
+        if isinstance(stride, numbers.Integral) and stride > 0:
+            self.stride = stride
+        elif "stride" in self.config and isinstance(self.config["stride"], numbers.Integral) and self.config["stride"] > 0:
+            self.stride = self.config["stride"]
         else:
             raise ValueError("Convolutional layer stride config not valid")
 
-        if isinstance(padding, str) and padding != "":
+        if isinstance(padding, str) and padding:
             self.padding = padding.lower()
-        elif "padding" in self.config and isinstance(self.config["padding"], str) and self.config["padding"] != "":
+        elif "padding" in self.config and isinstance(self.config["padding"], str) and self.config["padding"]:
             self.padding = self.config["padding"].lower()
         else:
-            raise ValueError("Convolutional layer padding config not valid")
+            raise padding("Convolutional layer padding config not valid")
+        if self.padding not in SUPPORTED_PADDINGS:
+            raise ValueError(f"Padding {self.padding} not supported")

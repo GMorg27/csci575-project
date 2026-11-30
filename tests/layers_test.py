@@ -4,8 +4,10 @@ import sys
 import numpy as np
 
 from layers.activation_layer import ActivationLayer
+from layers.flattening_layer import FlatteningLayer
 from layers.input_layer import InputLayer
 from layers.convolutional_layer import ConvolutionalLayer
+from layers.pooling_layer import PoolingLayer
 
 
 def visualize(image: np.ndarray, title: str):
@@ -62,3 +64,11 @@ if __name__ == "__main__":
     activation_layer = ActivationLayer(activation="tanh")
     activation_output = activation_layer.forward(convolutional_output)
     visualize(activation_output[0], "Activation layer (ReLU)")
+
+    pooling_layer = PoolingLayer()
+    pooling_output = pooling_layer.forward(activation_output)
+    visualize(pooling_output[0], "Pooling layer")
+
+    flattening_layer = FlatteningLayer()
+    flattening_output = flattening_layer.forward(pooling_output)
+    print("Flattened shape", flattening_output.shape)

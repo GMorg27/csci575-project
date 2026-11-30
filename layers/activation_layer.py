@@ -42,9 +42,9 @@ class ActivationLayer():
         return gradient * derivative
 
     def _initialize_params(self, activation: str, alpha: float):
-        if isinstance(activation, str) and activation != "":
+        if isinstance(activation, str) and activation:
             self.activation = activation.lower()
-        elif "activation" in self.config and isinstance(self.config["activation"], str) and self.config["activation"] != "":
+        elif "activation" in self.config and isinstance(self.config["activation"], str):
             self.activation = self.config["activation"].lower()
         else:
             raise ValueError("Activation layer activation config not valid")
