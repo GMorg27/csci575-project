@@ -9,6 +9,7 @@ class Config:
     def __init__(self):
         self.input: dict = {}
         self.convolutional: dict = {}
+        self.activation: dict = {}
 
     def load_config(self, path: str):
         try:
@@ -18,6 +19,8 @@ class Config:
                     self.input = config["input"]
                 if "convolutional" in config:
                     self.convolutional = config["convolutional"]
+                if "activation" in config:
+                    self.activation = config["activation"]
         except Exception as e:
             print(f"Error: Cannot open file {path}; exception is {e}")
 
@@ -26,6 +29,9 @@ class Config:
 
     def get_convolutional_config(self) -> dict:
         return self.convolutional
+
+    def get_activation_config(self) -> dict:
+        return self.activation
 
 
 layer_config: Config = Config()

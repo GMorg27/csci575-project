@@ -3,13 +3,14 @@ import sys
 
 import numpy as np
 
+from layers.activation_layer import ActivationLayer
 from layers.input_layer import InputLayer
 from layers.convolutional_layer import ConvolutionalLayer
 
 
 def visualize(image: np.ndarray, title: str):
     plt.figure(title)
-    plt.imshow(image, cmap="gray", vmin=0, vmax=1)
+    plt.imshow(image, cmap="gray")
     plt.axis("off")
     plt.show()
 
@@ -57,3 +58,7 @@ if __name__ == "__main__":
     )
     convolutional_output = convolutional_layer.forward(input_output)
     visualize(convolutional_output[0], "Convolutional layer (vertical edge detection)")
+
+    activation_layer = ActivationLayer(activation="tanh")
+    activation_output = activation_layer.forward(convolutional_output)
+    visualize(activation_output[0], "Activation layer (ReLU)")
