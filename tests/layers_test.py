@@ -5,6 +5,7 @@ import numpy as np
 
 from layers.activation_layer import ActivationLayer
 from layers.flattening_layer import FlatteningLayer
+from layers.fully_connected_layer import FullyConnectedLayer
 from layers.input_layer import InputLayer
 from layers.convolutional_layer import ConvolutionalLayer
 from layers.pooling_layer import PoolingLayer
@@ -72,3 +73,6 @@ if __name__ == "__main__":
     flattening_layer = FlatteningLayer()
     flattening_output = flattening_layer.forward(pooling_output)
     print("Flattened shape", flattening_output.shape)
+
+    fully_connected_layer = FullyConnectedLayer(flattening_output.shape[0])
+    fully_connected_output = fully_connected_layer.forward(flattening_output)

@@ -18,5 +18,9 @@
         "kernel_size": 2,
         "stride": 2,
         "padding": "same"
+    },
+    "fully_connected": {
+        "num_neurons": 64,
+        "dropout": 0.3
     }
 }

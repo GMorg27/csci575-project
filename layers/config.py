@@ -11,6 +11,7 @@ class Config:
         self.convolutional: dict = {}
         self.activation: dict = {}
         self.pooling: dict = {}
+        self.fully_connected: dict = {}
 
     def load_config(self, path: str):
         try:
@@ -24,6 +25,8 @@ class Config:
                     self.activation = config["activation"]
                 if "pooling" in config:
                     self.pooling = config["pooling"]
+                if "fully_connected" in config:
+                    self.fully_connected = config["fully_connected"]
         except Exception as e:
             print(f"Error: Cannot open file {path}; exception is {e}")
 
@@ -38,6 +41,9 @@ class Config:
 
     def get_pooling_config(self) -> dict:
         return self.pooling
+
+    def get_fully_connected_config(self) -> dict:
+        return self.fully_connected
 
 
 layer_config: Config = Config()
