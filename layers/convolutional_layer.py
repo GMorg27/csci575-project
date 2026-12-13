@@ -36,8 +36,10 @@ class ConvolutionalLayer(TrainableLayer):
 
         self.input_shape: tuple = None
         self.padded_input: np.ndarray = None
-        self.d_filters = None
-        self.d_biases = None
+        self.d_filters: np.ndarray = np.zeros_like(self.filters)
+        self.d_biases: np.ndarray = np.zeros_like(self.biases)
+        self.batch_d_filters: np.ndarray = np.zeros_like(self.d_filters)
+        self.batch_d_biases: np.ndarray = np.zeros_like(self.d_biases)
 
         # Initialize each kernel for testing purposes
         if default_kernel is not None:
@@ -100,6 +102,21 @@ class ConvolutionalLayer(TrainableLayer):
             pad_top:pad_top + input_h,
             pad_left:pad_left + input_w
         ]
+
+    def zero_gradients(self):
+        self.batch_d_filters.fill(0)
+        self.batch_d_biases.fill(0)
+    
+    def accumulate_gradients(self):
+        self.batch_d_filters += self.d_filters
+        self.batch_d_biases += self.d_biases
+
+    def average_gradients(self, batch_size: int):
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
+        
+        self.d_filters = self.batch_d_filters / batch_size
+        self.d_biases = self.batch_d_biases / batch_size
 
     def get_parameters(self) -> dict:
         return {

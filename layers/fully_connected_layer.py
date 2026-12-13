@@ -22,8 +22,6 @@ class FullyConnectedLayer(TrainableLayer):
 
         self.inputs: np.ndarray = None
         self.output: np.ndarray = None
-        self.weight_gradients: np.ndarray = None
-        self.bias_gradients: np.ndarray = None
         self.dropout_mask: np.ndarray = None
 
         self._initialize_params(num_neurons, dropout)
@@ -33,6 +31,11 @@ class FullyConnectedLayer(TrainableLayer):
             (self.input_size, self.num_neurons)
         ) * self._get_initialization_factor()
         self.biases: np.ndarray = np.zeros(self.num_neurons)
+
+        self.weight_gradients: np.ndarray = np.zeros_like(self.weights)
+        self.bias_gradients: np.ndarray = np.zeros_like(self.biases)
+        self.batch_d_weights: np.ndarray = np.zeros_like(self.weight_gradients)
+        self.batch_d_biases: np.ndarray = np.zeros_like(self.bias_gradients)
 
     def forward(self, inputs: np.ndarray, training: bool = True) -> np.ndarray:
         if inputs.shape != (self.input_size,):
@@ -62,7 +65,7 @@ class FullyConnectedLayer(TrainableLayer):
 
         self.weight_gradients = np.outer(self.inputs, gradient)
         self.bias_gradients = gradient
-        return self.weights.T @ gradient
+        return gradient @ self.weights.T
 
     def get_parameters(self) -> dict:
         return {
@@ -75,6 +78,21 @@ class FullyConnectedLayer(TrainableLayer):
             "weights": self.weight_gradients,
             "biases": self.bias_gradients
         }
+
+    def zero_gradients(self):
+        self.batch_d_weights.fill(0)
+        self.batch_d_biases.fill(0)
+        
+    def accumulate_gradients(self):
+        self.batch_d_weights += self.weight_gradients
+        self.batch_d_biases += self.bias_gradients
+
+    def average_gradients(self, batch_size: int):
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
+        
+        self.weight_gradients = self.batch_d_weights / batch_size
+        self.bias_gradients = self.batch_d_biases / batch_size
 
     def update(self, learning_rate: float):
         self.weights -= learning_rate * self.weight_gradients

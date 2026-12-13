@@ -1,0 +1,49 @@
+import sys
+
+from sklearn.metrics import accuracy_score
+
+from layers.activation_layer import ActivationLayer
+from layers.convolutional_layer import ConvolutionalLayer
+from layers.flattening_layer import FlatteningLayer
+from layers.fully_connected_layer import FullyConnectedLayer
+from layers.pooling_layer import PoolingLayer
+from layers.input_layer import InputLayer
+from losses.categorical_cross_entropy import CategoricalCrossEntropy
+from training.dataset import Dataset
+from training.model import Model
+from training.sgd_optimizer import SGDOptimizer
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python -m training.train <dataset_path>")
+        sys.exit(1)
+
+    input_layer = InputLayer()
+    dataset = Dataset(sys.argv[1])
+    print(f"Loaded {len(dataset.get_paths())} paths")
+    X_train, y_train, X_val, y_val, X_test, y_test = dataset.split(input_layer)
+
+    model = Model(
+        layers=[
+            ConvolutionalLayer(),
+            ActivationLayer(activation="relu"),
+            PoolingLayer(),
+            FlatteningLayer(),
+            FullyConnectedLayer(16384),
+            FullyConnectedLayer(64, num_neurons=4, dropout=0),
+            ActivationLayer(activation="softmax")
+        ],
+        loss=CategoricalCrossEntropy(),
+        optimizer=SGDOptimizer()
+    )
+
+    model.train(X_train, y_train)
+
+    test_pred = model.forward(X_test)
+    test_accuracy = accuracy_score(y_test, test_pred)
+    print(f"Test accuracy: {test_accuracy:.4f}")
+
+    val_pred = model.forward(X_val)
+    val_accuracy = accuracy_score(y_val, val_pred)
+    print(f"Validaiton accuracy: {val_accuracy:.4f}")
