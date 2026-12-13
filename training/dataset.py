@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import numpy as np
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit
 
 from training.config import training_config
 from layers.input_layer import InputLayer, is_image_path
@@ -16,7 +16,7 @@ class Dataset():
         self.keywords: list = []
         self.paths: list = []
         self.path_labels: dict = {}
-        self.path_strata: list = []
+        self.path_subjects: list = []
 
         if labels is None:
             self.labels = [l.lower() for l in training_config.get_labels()]
@@ -51,20 +51,20 @@ class Dataset():
         if val_split is None or val_split <= 0 or val_split >= 1:
             val_split = training_config.get_val_split()
 
-        # Split path list into train, test, and validation lists
-        train_val_paths, test_paths, train_val_strata, test_strata = train_test_split(
-            self.paths,
-            self.path_strata,
-            test_size=test_split,
-            stratify=self.path_strata if stratify else None,
-            random_state=random_state
-        )
-        train_paths, val_paths = train_test_split(
-            train_val_paths,
-            test_size=val_split,
-            stratify=train_val_strata if stratify else None,
-            random_state=random_state
-        )
+        paths = np.array(self.paths)
+        subjects = np.array(self.path_subjects)
+
+        # Hold out test subjects
+        splitter = GroupShuffleSplit(n_splits=1, test_size=test_split, random_state=random_state)
+        train_val_idx, test_idx = next(splitter.split(paths, groups=subjects))
+
+        # Hold out validation subjects
+        splitter = GroupShuffleSplit(n_splits=1, test_size=val_split, random_state=random_state)
+        train_rel, val_rel = next(splitter.split(paths[train_val_idx], groups=subjects[train_val_idx]))
+
+        train_paths = paths[train_val_idx][train_rel].tolist()
+        val_paths = paths[train_val_idx][val_rel].tolist()
+        test_paths = paths[test_idx].tolist()
 
         # Process each image through input layer
         X_train = np.array([input_layer.forward(path) for path in train_paths])
@@ -84,33 +84,24 @@ class Dataset():
         file_paths = [str(f) for f in dir_path.rglob("*") if f.is_file()]
         img_paths = [f for f in file_paths if is_image_path(f)]
         
-        # Determine labels and keywords from file names
+        # Determine labels and subjects from file names
         self.paths = []
         self.path_labels = {}
-        self.path_strata = []
+        self.path_subjects = []
         for path in img_paths:
             filename = Path(path).stem.lower()
 
             # Do not include files that end with specified substrings
-            include = True
-            for suffix in self.drop_suffixes:
-                if filename.endswith(suffix):
-                    include = False
-                    break
-            if not include:
+            if any(filename.endswith(suffix) for suffix in self.drop_suffixes):
                 continue
 
-            strata = ""
             for label in self.labels:
                 if label in filename:
                     self.paths.append(path)
                     self.path_labels[path] = label
-                    strata += label
 
-                    for kwrd in self.keywords:
-                        if kwrd in filename:
-                            strata += f"_{kwrd}"
-                    self.path_strata.append(strata)
+                    subject = filename.split("_")[0]
+                    self.path_subjects.append(subject)
                     break
 
     def _encode_labels(self, paths: list) -> np.ndarray:

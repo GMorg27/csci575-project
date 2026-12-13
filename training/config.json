@@ -4,7 +4,7 @@
     "keywords": ["sunglasses"],
     "test_split": 0.2,
     "val_split": 0.2,
-    "learning_rate": 0.05,
-    "epochs": 20,
-    "batch_size": 32
+    "learning_rate": 0.1,
+    "epochs": 50,
+    "batch_size": 16
 }
