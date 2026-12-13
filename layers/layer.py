@@ -5,7 +5,7 @@ import numpy as np
 
 class Layer(ABC):
     @abstractmethod
-    def forward(self, inputs: np.ndarray) -> np.ndarray:
+    def forward(self, X: np.ndarray, training: bool = True) -> np.ndarray:
         pass
 
     @abstractmethod

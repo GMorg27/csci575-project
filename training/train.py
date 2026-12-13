@@ -26,11 +26,18 @@ if __name__ == "__main__":
 
     model = Model(
         layers=[
-            ConvolutionalLayer(),
+            # First convolutional block
+            ConvolutionalLayer(1),
             ActivationLayer(activation="relu"),
             PoolingLayer(),
+            # Second convolutional block
+            ConvolutionalLayer(16),
+            ActivationLayer(activation="relu"),
+            PoolingLayer(),
+            # Classification layers
             FlatteningLayer(),
-            FullyConnectedLayer(16384),
+            FullyConnectedLayer(4096),
+            ActivationLayer(activation="relu"),
             FullyConnectedLayer(64, num_neurons=4, dropout=0),
             ActivationLayer(activation="softmax")
         ],
@@ -40,10 +47,10 @@ if __name__ == "__main__":
 
     model.train(X_train, y_train)
 
-    test_pred = model.forward(X_test)
+    test_pred = model.forward(X_test, training=False)
     test_accuracy = accuracy_score(y_test, test_pred)
     print(f"Test accuracy: {test_accuracy:.4f}")
 
-    val_pred = model.forward(X_val)
+    val_pred = model.forward(X_val, training=False)
     val_accuracy = accuracy_score(y_val, val_pred)
-    print(f"Validaiton accuracy: {val_accuracy:.4f}")
+    print(f"Validation accuracy: {val_accuracy:.4f}")

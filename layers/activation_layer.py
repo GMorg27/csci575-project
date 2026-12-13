@@ -17,16 +17,16 @@ class ActivationLayer(Layer):
 
         self._initialize_params(activation, alpha)
 
-    def forward(self, inputs: np.ndarray) -> np.ndarray:
-        self.inputs = inputs
+    def forward(self, X: np.ndarray, training: bool = True) -> np.ndarray:
+        self.inputs = X
         if self.activation == "relu":
-            self.outputs = np.maximum(0, inputs)
+            self.outputs = np.maximum(0, X)
         elif self.activation == "leaky_relu":
-            self.outputs = np.where(inputs > 0, inputs, self.alpha * inputs)
+            self.outputs = np.where(X > 0, X, self.alpha * X)
         elif self.activation == "tanh":
-            self.outputs = np.tanh(inputs)
+            self.outputs = np.tanh(X)
         elif self.activation == "softmax":
-            shifted = inputs - np.max(inputs, axis=-1, keepdims=True) # Subtract maximum for numerical stability
+            shifted = X - np.max(X, axis=-1, keepdims=True) # Subtract maximum for numerical stability
             e_x = np.exp(shifted)
             self.outputs = e_x / np.sum(e_x, axis=-1, keepdims=True)
 

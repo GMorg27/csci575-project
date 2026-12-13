@@ -15,8 +15,11 @@ class FullyConnectedLayer(TrainableLayer):
         dropout: float = None,
         random_state: int = 42
     ):
-        self.config: dict = layer_config.get_fully_connected_config()
+        if not isinstance(input_size, int) or input_size <= 0:
+            raise ValueError("input_size must be a positive integer")
         self.input_size: int = input_size
+
+        self.config: dict = layer_config.get_fully_connected_config()
         self.num_neurons: int = 0
         self.dropout: float = 0.0
 
@@ -32,21 +35,19 @@ class FullyConnectedLayer(TrainableLayer):
         ) * self._get_initialization_factor()
         self.biases: np.ndarray = np.zeros(self.num_neurons)
 
-        self.weight_gradients: np.ndarray = np.zeros_like(self.weights)
-        self.bias_gradients: np.ndarray = np.zeros_like(self.biases)
-        self.batch_d_weights: np.ndarray = np.zeros_like(self.weight_gradients)
-        self.batch_d_biases: np.ndarray = np.zeros_like(self.bias_gradients)
+        self.d_weights: np.ndarray = np.zeros_like(self.weights)
+        self.d_biases: np.ndarray = np.zeros_like(self.biases)
 
-    def forward(self, inputs: np.ndarray, training: bool = True) -> np.ndarray:
-        if inputs.shape != (self.input_size,):
-            raise ValueError("Input shape does not match input_size")
+    def forward(self, X: np.ndarray, training: bool = True) -> np.ndarray:
+        if X.ndim != 2 or X.shape[1] != self.input_size:
+            raise ValueError(f"Expected input shape (batch_size, {self.input_size})")
 
-        self.inputs = inputs
-        self.output = self.inputs @ self.weights + self.biases
+        self.inputs = X
+        self.output = X @ self.weights + self.biases
 
         # Drop random neurons during training
         if training and self.dropout > 0:
-            self.dropout_mask = self.rng.random(self.num_neurons) >= self.dropout
+            self.dropout_mask = self.rng.random(self.output.shape) >= self.dropout
             self.output *= self.dropout_mask
             self.output /= (1.0 - self.dropout)
         else:
@@ -55,16 +56,20 @@ class FullyConnectedLayer(TrainableLayer):
         return self.output
 
     def backward(self, gradient: np.ndarray) -> np.ndarray:
-        if gradient.shape != (self.num_neurons,):
-            raise ValueError("Gradient shape does not match num_neurons")
+        if self.inputs is None:
+            raise RuntimeError("forward() must be called before backward()")
+
+        expected_shape = (self.inputs.shape[0], self.num_neurons)
+        if gradient.shape != expected_shape:
+            raise ValueError(f"Expected gradient shape {expected_shape}, got {gradient.shape}")
         gradient = gradient.copy()
 
         if self.dropout_mask is not None:
             gradient *= self.dropout_mask
             gradient /= (1.0 - self.dropout)
 
-        self.weight_gradients = np.outer(self.inputs, gradient)
-        self.bias_gradients = gradient
+        self.d_weights = self.inputs.T @ gradient
+        self.d_biases = np.sum(gradient, axis=0)
         return gradient @ self.weights.T
 
     def get_parameters(self) -> dict:
@@ -75,28 +80,9 @@ class FullyConnectedLayer(TrainableLayer):
     
     def get_gradients(self) -> dict:
         return {
-            "weights": self.weight_gradients,
-            "biases": self.bias_gradients
+            "weights": self.d_weights,
+            "biases": self.d_biases
         }
-
-    def zero_gradients(self):
-        self.batch_d_weights.fill(0)
-        self.batch_d_biases.fill(0)
-        
-    def accumulate_gradients(self):
-        self.batch_d_weights += self.weight_gradients
-        self.batch_d_biases += self.bias_gradients
-
-    def average_gradients(self, batch_size: int):
-        if batch_size <= 0:
-            raise ValueError("batch_size must be positive")
-        
-        self.weight_gradients = self.batch_d_weights / batch_size
-        self.bias_gradients = self.batch_d_biases / batch_size
-
-    def update(self, learning_rate: float):
-        self.weights -= learning_rate * self.weight_gradients
-        self.biases -= learning_rate * self.bias_gradients
 
     def _get_initialization_factor(self, method: str = "he") -> float:
         if method == "he":
@@ -104,9 +90,9 @@ class FullyConnectedLayer(TrainableLayer):
         return 1.0
 
     def _initialize_params(self, num_neurons: int, dropout: float):
-        if isinstance(num_neurons, numbers.Integral) and num_neurons > 0:
+        if isinstance(num_neurons, int) and num_neurons > 0:
             self.num_neurons = num_neurons
-        elif "num_neurons" in self.config and isinstance(self.config["num_neurons"], numbers.Integral) and self.config["num_neurons"] > 0:
+        elif "num_neurons" in self.config and isinstance(self.config["num_neurons"], int) and self.config["num_neurons"] > 0:
             self.num_neurons = self.config["num_neurons"]
         else:
             raise ValueError("Fully connected layer num_neurons config not valid")

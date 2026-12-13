@@ -4,14 +4,13 @@ import cv2
 import numpy as np
 
 from layers.config import layer_config
-from layers.layer import Layer
 
 
 def is_image_path(path: str) -> bool:
     return cv2.haveImageReader(path)
 
 
-class InputLayer(Layer):
+class InputLayer():
     def __init__(self, width: int = None, height: int = None):
         self.config: dict = layer_config.get_input_config()
         self.width: int = 0
@@ -19,7 +18,7 @@ class InputLayer(Layer):
 
         self._initialize_params(width, height)
 
-    def forward(self, path: str) -> np.ndarray:
+    def forward(self, path: str, training: bool = True) -> np.ndarray:
         # Load image
         image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
         if image is None:
@@ -45,22 +44,20 @@ class InputLayer(Layer):
         # Normalize pixel intensities
         canvas = canvas.astype(np.float32) / 255.0
 
-        return canvas
-
-    def backward(self, gradient: np.ndarray) -> np.ndarray:
-        return gradient
+        # Add channel dimension
+        return np.expand_dims(canvas, axis=0)
 
     def _initialize_params(self, width: int, height: int):
-        if isinstance(width, numbers.Integral) and width > 0:
+        if isinstance(width, int) and width > 0:
             self.width = width
-        elif "width" in self.config and isinstance(self.config["width"], numbers.Integral) and self.config["width"] > 0:
+        elif "width" in self.config and isinstance(self.config["width"], int) and self.config["width"] > 0:
             self.width = self.config["width"]
         else:
             raise ValueError("Input layer width config not valid")
 
-        if isinstance(height, numbers.Integral) and height > 0:
+        if isinstance(height, int) and height > 0:
             self.height = height
-        elif "height" in self.config and isinstance(self.config["height"], numbers.Integral) and self.config["height"] > 0:
+        elif "height" in self.config and isinstance(self.config["height"], int) and self.config["height"] > 0:
             self.height = self.config["height"]
         else:
             raise ValueError("Input layer height config not valid")
