@@ -76,3 +76,4 @@ if __name__ == "__main__":
 
     fully_connected_layer = FullyConnectedLayer(flattening_output.shape[0])
     fully_connected_output = fully_connected_layer.forward(flattening_output)
+    print("Fully connected layer", fully_connected_output)

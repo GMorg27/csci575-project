@@ -3,13 +3,14 @@ import numbers
 import numpy as np
 
 from layers.config import layer_config
+from layers.layer import Layer
 
 
 SUPPORTED_POOLINGS = ("max", "average")
 SUPPORTED_PADDINGS = ("same", "valid")
 
 
-class PoolingLayer():
+class PoolingLayer(Layer):
     def __init__(self, pooling: str = None, kernel_size: int = None, stride: int = None, padding: str = None):
         self.config = layer_config.get_pooling_config()
         self.pooling: str = ""
@@ -56,7 +57,7 @@ class PoolingLayer():
 
     def _apply_filter(self, image: np.ndarray, output_h: int, output_w: int) -> np.ndarray:
         img_h, img_w = image.shape
-        output = np.zeros((output_h, output_w), dtype=image.dtype)
+        output = np.zeros((output_h, output_w), dtype=float)
         h = 0
         i = 0
         while h <= img_h - self.kernel_size:

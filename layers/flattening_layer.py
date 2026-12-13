@@ -1,7 +1,9 @@
 import numpy as np
 
+from layers.layer import Layer
 
-class FlatteningLayer():
+
+class FlatteningLayer(Layer):
     def __init__(self):
         self.input_shape: tuple = None
         self._initialize_params()

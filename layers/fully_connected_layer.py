@@ -4,9 +4,10 @@ import numpy as np
 from numpy.random import Generator
 
 from layers.config import layer_config
+from layers.layer import Layer
 
 
-class FullyConnectedLayer():
+class FullyConnectedLayer(Layer):
     def __init__(
         self,
         input_size: int,
@@ -52,7 +53,7 @@ class FullyConnectedLayer():
 
     def backward(self, gradient: np.ndarray) -> np.ndarray:
         if gradient.shape != (self.num_neurons,):
-                    raise ValueError("Gradient shape does not match num_neurons")
+            raise ValueError("Gradient shape does not match num_neurons")
         gradient = gradient.copy()
 
         if self.dropout_mask is not None:

@@ -1,44 +1,55 @@
 import numpy as np
 
 from layers.config import layer_config
+from layers.layer import Layer
 
 
-SUPPORTED_ACTIVATIONS = ("relu", "leaky_relu", "tanh")
+SUPPORTED_ACTIVATIONS = ("relu", "leaky_relu", "tanh", "softmax")
 
 
-class ActivationLayer():
+class ActivationLayer(Layer):
     def __init__(self, activation: str = None, alpha: float = None):
         self.config: dict = layer_config.get_activation_config()
         self.activation: str = ""
         self.alpha: float = 0.0
         self.inputs: np.ndarray = None
+        self.outputs: np.ndarray = None
 
         self._initialize_params(activation, alpha)
 
     def forward(self, inputs: np.ndarray) -> np.ndarray:
         self.inputs = inputs
         if self.activation == "relu":
-            return np.maximum(0, inputs)
+            self.outputs = np.maximum(0, inputs)
         elif self.activation == "leaky_relu":
-            return np.where(inputs > 0, inputs, self.alpha * inputs)
+            self.outputs = np.where(inputs > 0, inputs, self.alpha * inputs)
         elif self.activation == "tanh":
-            return np.tanh(inputs)
+            self.outputs = np.tanh(inputs)
+        elif self.activation == "softmax":
+            shifted = inputs - np.max(inputs, axis=-1, keepdims=True) # Subtract maximum for numerical stability
+            e_x = np.exp(shifted)
+            self.outputs = e_x / np.sum(e_x, axis=-1, keepdims=True)
+
+        return self.outputs
 
     def backward(self, gradient: np.ndarray) -> np.ndarray:
-        if self.inputs is None:
+        if self.inputs is None or self.outputs is None:
             raise RuntimeError("forward() must be called before backward()")
 
         if gradient.shape != self.inputs.shape:
-            raise ValueError("gradient shape must match input shape")
+            raise ValueError("Gradient shape must match input shape")
 
         derivative = 1.0
         if self.activation == "relu":
             derivative = (self.inputs > 0).astype(float)
         elif self.activation == "leaky_relu":
             derivative = np.where(self.inputs > 0, 1.0, self.alpha)
-        else:
-            tanh = np.tanh(self.inputs)
-            derivative = 1 - tanh ** 2
+        elif self.activation == "tanh":
+            derivative = 1 - self.outputs ** 2
+        elif self.activation == "softmax":
+            dot = np.sum(gradient * self.outputs, axis=-1, keepdims=True)
+            return self.outputs * (gradient - dot)
+
         return gradient * derivative
 
     def _initialize_params(self, activation: str, alpha: float):

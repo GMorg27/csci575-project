@@ -4,12 +4,13 @@ import numpy as np
 from numpy.random import Generator
 
 from layers.config import layer_config
+from layers.layer import Layer
 
 
 SUPPORTED_PADDINGS = ("same", "valid")
 
 
-class ConvolutionalLayer():
+class ConvolutionalLayer(Layer):
     def __init__(
         self,
         num_filters: int = None,
@@ -33,6 +34,11 @@ class ConvolutionalLayer():
         ) * self._get_initialization_factor(self.kernel_size)
         self.biases: np.ndarray = np.zeros(self.num_filters)
 
+        self.input_shape: tuple = None
+        self.padded_input: np.ndarray = None
+        self.d_filters = None
+        self.d_biases = None
+
         # Initialize each kernel for testing purposes
         if default_kernel is not None:
             h, w = default_kernel.shape
@@ -43,20 +49,62 @@ class ConvolutionalLayer():
                     self.filters[i] = default_kernel
 
     def forward(self, image: np.ndarray) -> np.ndarray:
-        padded_img = self._apply_padding(image)
-        output_h = (padded_img.shape[0] - self.kernel_size) // self.stride + 1
-        output_w = (padded_img.shape[1] - self.kernel_size) // self.stride + 1
+        self.padded_input = self._apply_padding(image)
+        output_h = (self.padded_input.shape[0] - self.kernel_size) // self.stride + 1
+        output_w = (self.padded_input.shape[1] - self.kernel_size) // self.stride + 1
         output = np.zeros((self.num_filters, output_h, output_w))
         for i in range(self.num_filters):
-            output[i] = self._apply_filter(self.filters[i], self.biases[i], padded_img, output_h, output_w)
+            output[i] = self._apply_filter(self.filters[i], self.biases[i], self.padded_input, output_h, output_w)
         return output
 
     def backward(self, gradient: np.ndarray) -> np.ndarray:
-        pass # TODO
+        if self.input_shape is None or self.padded_input is None:
+            raise RuntimeError("forward() must be called before backward()")
+
+        if gradient.ndim != 3 or gradient.shape[0] != self.num_filters:
+            raise ValueError("Invalid gradient shape")
+
+        # Initialize gradients w.r.t. each kernel, each bias, and the padded input
+        d_filters = np.zeros_like(self.filters)
+        d_biases = np.zeros_like(self.biases)
+        d_padded_input = np.zeros_like(self.padded_input, dtype=float)
+
+        # Compute gradients
+        output_h, output_w = gradient.shape[1:]
+        for k in range(self.num_filters):
+            for i in range(output_h):
+                for j in range(output_w):
+                    grad = gradient[k, i, j]
+                    h = i * self.stride
+                    w = j * self.stride
+
+                    region = self.padded_input[h:h+self.kernel_size, w:w+self.kernel_size]
+                    d_filters[k] += grad * region
+                    d_biases[k] += grad
+                    d_padded_input[
+                        h:h+self.kernel_size,
+                        w:w+self.kernel_size
+                    ] += grad * self.filters[k]
+
+        self.d_filters = d_filters
+        self.d_biases = d_biases
+
+        # Remove padding from the gradient
+        input_h, input_w = self.input_shape
+        padded_h, padded_w = self.padded_input.shape
+        pad_h = padded_h - input_h
+        pad_w = padded_w - input_w
+        pad_top = pad_h // 2
+        pad_left = pad_w // 2
+        return d_padded_input[
+            pad_top:pad_top + input_h,
+            pad_left:pad_left + input_w
+        ]
 
     def _apply_padding(self, image: np.ndarray) -> np.ndarray:
+        self.input_shape = image.shape
         if self.padding == "same":
-            h, w = image.shape
+            h, w = self.input_shape
             output_h = int(np.ceil(h / self.stride))
             output_w = int(np.ceil(w / self.stride))
             pad_h = max(0, (output_h - 1) * self.stride + self.kernel_size - h)
@@ -78,7 +126,7 @@ class ConvolutionalLayer():
         output_w: int
     ) -> np.ndarray:
         img_h, img_w = image.shape
-        output = np.zeros((output_h, output_w), dtype=image.dtype)
+        output = np.zeros((output_h, output_w), dtype=float)
         h = 0
         i = 0
         while h <= img_h - self.kernel_size:
@@ -128,6 +176,6 @@ class ConvolutionalLayer():
         elif "padding" in self.config and isinstance(self.config["padding"], str) and self.config["padding"]:
             self.padding = self.config["padding"].lower()
         else:
-            raise padding("Convolutional layer padding config not valid")
+            raise ValueError("Convolutional layer padding config not valid")
         if self.padding not in SUPPORTED_PADDINGS:
             raise ValueError(f"Padding {self.padding} not supported")

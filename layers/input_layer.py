@@ -4,13 +4,14 @@ import cv2
 import numpy as np
 
 from layers.config import layer_config
+from layers.layer import Layer
 
 
 def is_image_path(path: str) -> bool:
     return cv2.haveImageReader(path)
 
 
-class InputLayer:
+class InputLayer(Layer):
     def __init__(self, width: int = None, height: int = None):
         self.config: dict = layer_config.get_input_config()
         self.width: int = 0
