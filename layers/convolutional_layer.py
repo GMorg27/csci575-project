@@ -4,13 +4,13 @@ import numpy as np
 from numpy.random import Generator
 
 from layers.config import layer_config
-from layers.layer import Layer
+from layers.trainable_layer import TrainableLayer
 
 
 SUPPORTED_PADDINGS = ("same", "valid")
 
 
-class ConvolutionalLayer(Layer):
+class ConvolutionalLayer(TrainableLayer):
     def __init__(
         self,
         num_filters: int = None,
@@ -100,6 +100,18 @@ class ConvolutionalLayer(Layer):
             pad_top:pad_top + input_h,
             pad_left:pad_left + input_w
         ]
+
+    def get_parameters(self) -> dict:
+        return {
+            "weights": self.filters,
+            "biases": self.biases
+        }
+        
+    def get_gradients(self) -> dict:
+        return {
+            "weights": self.d_filters,
+            "biases": self.d_biases
+        }
 
     def _apply_padding(self, image: np.ndarray) -> np.ndarray:
         self.input_shape = image.shape

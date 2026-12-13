@@ -4,10 +4,10 @@ import numpy as np
 from numpy.random import Generator
 
 from layers.config import layer_config
-from layers.layer import Layer
+from layers.trainable_layer import TrainableLayer
 
 
-class FullyConnectedLayer(Layer):
+class FullyConnectedLayer(TrainableLayer):
     def __init__(
         self,
         input_size: int,
@@ -63,6 +63,18 @@ class FullyConnectedLayer(Layer):
         self.weight_gradients = np.outer(self.inputs, gradient)
         self.bias_gradients = gradient
         return self.weights.T @ gradient
+
+    def get_parameters(self) -> dict:
+        return {
+            "weights": self.weights,
+            "biases": self.biases
+        }
+    
+    def get_gradients(self) -> dict:
+        return {
+            "weights": self.weight_gradients,
+            "biases": self.bias_gradients
+        }
 
     def update(self, learning_rate: float):
         self.weights -= learning_rate * self.weight_gradients

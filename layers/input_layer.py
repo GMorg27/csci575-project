@@ -47,6 +47,9 @@ class InputLayer(Layer):
 
         return canvas
 
+    def backward(self, gradient: np.ndarray) -> np.ndarray:
+        return gradient
+
     def _initialize_params(self, width: int, height: int):
         if isinstance(width, numbers.Integral) and width > 0:
             self.width = width

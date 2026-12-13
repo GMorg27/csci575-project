@@ -20,26 +20,68 @@ class PoolingLayer(Layer):
 
         self._initialize_params(pooling, kernel_size, stride, padding)
 
+        self.input_shape: tuple = None
+        self.max_indices: np.ndarray = None
+        self.pad_top: int = 0
+        self.pad_left: int = 0
+
     def forward(self, feature_maps: np.ndarray) -> np.ndarray:
         num_maps, img_h, img_w = feature_maps.shape
-        pad_top, pad_bottom, pad_left, pad_right, pad_value = self._get_padding(img_h, img_w)
-        padded_h = img_h + pad_top + pad_bottom
-        padded_w = img_w + pad_left + pad_right
+        self.input_shape = feature_maps.shape
+
+        self.pad_top, pad_bottom, self.pad_left, pad_right, pad_value = self._get_padding(img_h, img_w)
+        padded_h = img_h + self.pad_top + pad_bottom
+        padded_w = img_w + self.pad_left + pad_right
         output_h = (padded_h - self.kernel_size) // self.stride + 1
         output_w = (padded_w - self.kernel_size) // self.stride + 1
         output = np.zeros((num_maps, output_h, output_w))
+        valid_mask = np.pad(
+            np.ones((img_h, img_w)),
+            ((self.pad_top, pad_bottom), (self.pad_left, pad_right)),
+            constant_values=0
+        )
+
+        if self.pooling == "max":
+            self.max_indices = np.zeros((num_maps, output_h, output_w, 2), dtype=np.intp)
 
         for i in range(num_maps):
             padded_map = np.pad(
                 feature_maps[i],
-                ((pad_top, pad_bottom), (pad_left, pad_right)),
+                ((self.pad_top, pad_bottom), (self.pad_left, pad_right)),
                 constant_values=pad_value
             )
-            output[i] = self._apply_filter(padded_map, output_h, output_w)
+            output[i] = self._apply_filter(padded_map, output_h, output_w, valid_mask, i)
         return output
     
     def backward(self, gradient: np.ndarray) -> np.ndarray:
-        pass # TODO
+        if self.input_shape is None or self.pad_top is None or self.pad_left is None:
+            raise RuntimeError("forward() must be called before backward()")
+
+        input_grad = np.zeros(self.input_shape)
+        num_maps, output_h, output_w = gradient.shape
+        img_h, img_w = self.input_shape[1:]
+
+        for m in range(num_maps):
+            for i in range(output_h):
+                for j in range(output_w):
+                    grad = gradient[m, i, j]
+
+                    h = i * self.stride - self.pad_top
+                    w = j * self.stride - self.pad_left
+                    h_start = max(h, 0)
+                    w_start = max(w, 0)
+                    h_end = min(h + self.kernel_size, img_h)
+                    w_end = min(w + self.kernel_size, img_w)
+
+                    if self.pooling == "max":
+                        max_h, max_w = self.max_indices[m, i, j]
+                        input_grad[m, max_h, max_w] += grad
+                    elif self.pooling == "average":
+                        count = (h_end - h_start) * (w_end - w_start)
+                        if count > 0:
+                            input_grad[m, h_start:h_end, w_start:w_end] += grad / count
+
+        return input_grad
 
     def _get_padding(self, input_h: int, input_w: int) -> tuple:
         if self.padding == "same":
@@ -51,11 +93,20 @@ class PoolingLayer(Layer):
             pad_bottom = pad_h - pad_top
             pad_left = pad_w // 2
             pad_right = pad_w - pad_left
-            return pad_top, pad_bottom, pad_left, pad_right, -np.inf
+
+            pad_value = -np.inf if self.pooling == "max" else 0
+            return pad_top, pad_bottom, pad_left, pad_right, pad_value
         elif self.padding == "valid":
             return 0, 0, 0, 0, 0
 
-    def _apply_filter(self, image: np.ndarray, output_h: int, output_w: int) -> np.ndarray:
+    def _apply_filter(
+            self,
+            image: np.ndarray,
+            output_h: int,
+            output_w: int,
+            valid_mask: np.ndarray,
+            map_idx: int
+    ) -> np.ndarray:
         img_h, img_w = image.shape
         output = np.zeros((output_h, output_w), dtype=float)
         h = 0
@@ -65,18 +116,21 @@ class PoolingLayer(Layer):
             j = 0
             while w <= img_w - self.kernel_size:
                 region = image[h:h+self.kernel_size, w:w+self.kernel_size]
-                output[i][j] = self._pool_region(region)
+                mask = valid_mask[h:h+self.kernel_size, w:w+self.kernel_size]
+
+                if self.pooling == "max":
+                    max_idx = np.unravel_index(np.argmax(region), region.shape)
+                    output[i, j] = region[max_idx]
+                    # Convert padded coordinates to original coordinates
+                    self.max_indices[map_idx, i, j] = (h + max_idx[0] - self.pad_top, w + max_idx[1] - self.pad_left)
+                elif self.pooling == "average":
+                    output[i, j] = np.sum(region * mask) / np.sum(mask)
+                
                 w += self.stride
                 j += 1
             h += self.stride
             i += 1
         return output
-
-    def _pool_region(self, region: np.ndarray) -> float:
-        if self.pooling == "max":
-            return np.max(region)
-        elif self.pooling == "average":
-            return np.average(region)
 
     def _initialize_params(self, pooling: str, kernel_size: int, stride: int, padding: str):
         if isinstance(pooling, str):

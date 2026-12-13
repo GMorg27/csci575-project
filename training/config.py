@@ -11,6 +11,7 @@ class Config:
         self.val_split: float = 0.0
         self.labels: list = []
         self.keywords: list = []
+        self.learning_rate: float = 0.0
 
     def load_config(self, path: str):
         try:
@@ -24,6 +25,8 @@ class Config:
                     self.test_split = config["test_split"]
                 if "val_split" in config:
                     self.val_split = config["val_split"]
+                if "learning_rate" in config:
+                    self.learning_rate = config["learning_rate"]
         except Exception as e:
             print(f"Error: Cannot open file {path}; exception is {e}")
 
@@ -38,6 +41,9 @@ class Config:
 
     def get_val_split(self) -> float:
         return self.val_split
+
+    def get_learning_rate(self) -> float:
+        return self.learning_rate
 
 
 training_config: Config = Config()
