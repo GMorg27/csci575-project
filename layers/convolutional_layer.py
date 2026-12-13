@@ -1,6 +1,7 @@
 import numbers
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from numpy.random import Generator
 
 from layers.config import layer_config
@@ -50,6 +51,7 @@ class ConvolutionalLayer(TrainableLayer):
 
         self.input_shape: tuple = None
         self.padded_input: np.ndarray = None
+        self.windows: np.ndarray = None
         self.d_filters: np.ndarray = np.zeros_like(self.filters)
         self.d_biases: np.ndarray = np.zeros_like(self.biases)
 
@@ -63,56 +65,49 @@ class ConvolutionalLayer(TrainableLayer):
 
         self.input_shape = X.shape
         self.padded_input = self._apply_padding(X)
-        output_h, output_w = self._get_output_shape()
-        output = np.zeros((batch_size, self.num_filters, output_h, output_w))
 
-        for b in range(batch_size):
-            for f in range(self.num_filters):
-                output[b, f] = self._apply_filter(
-                    self.filters[f], self.biases[f], self.padded_input[b], output_h, output_w
-                )
-        return output
+        # Extract every kernel_size x kernel_size window as a view
+        self.windows = sliding_window_view(
+            self.padded_input, (self.kernel_size, self.kernel_size), axis=(2, 3)
+        )[:, :, ::self.stride, ::self.stride]
+
+        # Multiply and sum with the filters
+        out = np.tensordot(self.windows, self.filters, axes=([1, 4, 5], [1, 2, 3]))
+
+        # Reorder and add bias
+        return out.transpose(0, 3, 1, 2) + self.biases[None, :, None, None]
 
     def backward(self, gradient: np.ndarray) -> np.ndarray:
         if self.input_shape is None or self.padded_input is None:
             raise RuntimeError("forward() must be called before backward()")
 
-        output_h, output_w = self._get_output_shape()
+        out_h, out_w = self._get_output_shape()
         expected_shape = (
             self.input_shape[0],
             self.num_filters,
-            output_h,
-            output_w
+            out_h,
+            out_w
         )
         if gradient.shape != expected_shape:
             raise ValueError(f"Expected gradient shape {expected_shape}, got {gradient.shape}")
 
-        # Initialize gradients w.r.t. each kernel, each bias, and the padded input
-        d_filters = np.zeros_like(self.filters)
-        d_biases = np.zeros_like(self.biases)
-        d_padded_input = np.zeros_like(self.padded_input, dtype=float)
-        batch_size = self.input_shape[0]
+        # Compute bias and filter gradients
+        self.d_biases = gradient.sum(axis=(0, 2, 3))
+        self.d_filters = np.tensordot(gradient, self.windows, axes=([0, 2, 3], [0, 2, 3]))
 
-        # Compute gradients
-        for b in range(batch_size):
-            for f in range(self.num_filters):
-                for i in range(output_h):
-                    for j in range(output_w):
-                        grad = gradient[b, f, i, j]
-                        h = i * self.stride
-                        w = j * self.stride
-
-                        region = self.padded_input[
-                            b, :, h:h+self.kernel_size, w:w+self.kernel_size
-                        ]
-                        d_filters[f] += grad * region
-                        d_biases[f] += grad
-                        d_padded_input[
-                            b, :, h:h+self.kernel_size, w:w+self.kernel_size
-                        ] += grad * self.filters[f]
-
-        self.d_filters = d_filters
-        self.d_biases = d_biases
+        # Compute input gradient
+        d_padded = np.zeros_like(self.padded_input, dtype=float)
+        for i in range(self.kernel_size):
+            for j in range(self.kernel_size):
+                # Multiply gradient (b, f, h, w) by filters (f, c, i, j), sum over f, and keep (b, c, h, w)
+                d_padded[
+                    :,
+                    :,
+                    i:(i + self.stride * out_h):self.stride,
+                    j:(j + self.stride * out_w):self.stride
+                ] += np.einsum(
+                    "bfhw,fc->bchw", gradient, self.filters[:, :, i, j]
+                )
 
         # Remove padding from the gradient
         input_h, input_w = self.input_shape[2:]
@@ -121,7 +116,7 @@ class ConvolutionalLayer(TrainableLayer):
         pad_w = padded_w - input_w
         pad_top = pad_h // 2
         pad_left = pad_w // 2
-        return d_padded_input[
+        return d_padded[
             :, :, pad_top:pad_top + input_h, pad_left:pad_left + input_w
         ]
 
@@ -140,10 +135,10 @@ class ConvolutionalLayer(TrainableLayer):
     def _apply_padding(self, X: np.ndarray) -> np.ndarray:
         if self.padding == "same":
             h, w = self.input_shape[2:]
-            output_h = int(np.ceil(h / self.stride))
-            output_w = int(np.ceil(w / self.stride))
-            pad_h = max(0, (output_h - 1) * self.stride + self.kernel_size - h)
-            pad_w = max(0, (output_w - 1) * self.stride + self.kernel_size - w)
+            out_h = int(np.ceil(h / self.stride))
+            out_w = int(np.ceil(w / self.stride))
+            pad_h = max(0, (out_h - 1) * self.stride + self.kernel_size - h)
+            pad_w = max(0, (out_w - 1) * self.stride + self.kernel_size - w)
             pad_top = pad_h // 2
             pad_bottom = pad_h - pad_top
             pad_left = pad_w // 2
@@ -160,14 +155,14 @@ class ConvolutionalLayer(TrainableLayer):
         kernel: np.ndarray,
         bias: float,
         image: np.ndarray,
-        output_h: int,
-        output_w: int
+        out_h: int,
+        out_w: int
     ) -> np.ndarray:
         img_h, img_w = image.shape[1:]
-        output = np.zeros((output_h, output_w), dtype=float)
+        output = np.zeros((out_h, out_w), dtype=float)
 
-        for i in range(output_h):
-            for j in range(output_w):
+        for i in range(out_h):
+            for j in range(out_w):
                 h = i * self.stride
                 w = j * self.stride
                 region = image[
@@ -179,8 +174,8 @@ class ConvolutionalLayer(TrainableLayer):
 
     def _get_output_shape(self) -> tuple:
         return (
-            self.padded_input.shape[2] - self.kernel_size // self.stride + 1,
-            self.padded_input.shape[3] - self.kernel_size // self.stride + 1
+            (self.padded_input.shape[2] - self.kernel_size) // self.stride + 1,
+            (self.padded_input.shape[3] - self.kernel_size) // self.stride + 1
         )
 
     def _get_initialization_factor(self, input_channels: int, kernel_size: int, method: str = "he") -> float:

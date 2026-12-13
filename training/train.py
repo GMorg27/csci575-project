@@ -1,5 +1,6 @@
 import sys
 
+import numpy as np
 from sklearn.metrics import accuracy_score
 
 from layers.activation_layer import ActivationLayer
@@ -48,9 +49,13 @@ if __name__ == "__main__":
     model.train(X_train, y_train)
 
     test_pred = model.forward(X_test, training=False)
-    test_accuracy = accuracy_score(y_test, test_pred)
+    test_pred_labels = np.argmax(test_pred, axis=1)
+    y_test_labels = np.argmax(y_test, axis=1)
+    test_accuracy = accuracy_score(y_test_labels, test_pred_labels)
     print(f"Test accuracy: {test_accuracy:.4f}")
 
     val_pred = model.forward(X_val, training=False)
-    val_accuracy = accuracy_score(y_val, val_pred)
+    val_pred_labels = np.argmax(test_pred, axis=1)
+    y_val_labels = np.argmax(y_test, axis=1)
+    val_accuracy = accuracy_score(y_val_labels, val_pred_labels)
     print(f"Validation accuracy: {val_accuracy:.4f}")

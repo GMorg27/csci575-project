@@ -1,6 +1,7 @@
 import numbers
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from layers.config import layer_config
 from layers.layer import Layer
@@ -21,7 +22,9 @@ class PoolingLayer(Layer):
         self._initialize_params(pooling, kernel_size, stride, padding)
 
         self.input_shape: tuple = None
-        self.max_indices: np.ndarray = None
+        self.padded_shape: tuple = None
+        self.argmax: np.ndarray = None
+        self.count: np.ndarray = None
         self.pad_top: int = 0
         self.pad_left: int = 0
 
@@ -33,31 +36,38 @@ class PoolingLayer(Layer):
         self.input_shape = X.shape
 
         self.pad_top, pad_bottom, self.pad_left, pad_right, pad_value = self._get_padding(img_h, img_w)
+        padded = np.pad(
+            X,
+            ((0,0), (0, 0), (self.pad_top, pad_bottom), (self.pad_left, pad_right)),
+            constant_values=pad_value
+        )
+        self.padded_shape = padded.shape
+        
         padded_h = img_h + self.pad_top + pad_bottom
         padded_w = img_w + self.pad_left + pad_right
-        output_h = (padded_h - self.kernel_size) // self.stride + 1
-        output_w = (padded_w - self.kernel_size) // self.stride + 1
-        output = np.zeros((batch_size, num_maps, output_h, output_w))
+        out_h = (padded_h - self.kernel_size) // self.stride + 1
+        out_w = (padded_w - self.kernel_size) // self.stride + 1
+        output = np.zeros((batch_size, num_maps, out_h, out_w))
 
-        valid_mask = np.pad(
-            np.ones((img_h, img_w)),
-            ((self.pad_top, pad_bottom), (self.pad_left, pad_right)),
-            constant_values=0
-        )
+        # Extract every kernel_size x kernel_size window as a view
+        windows = sliding_window_view(
+            padded, (self.kernel_size, self.kernel_size), axis=(2, 3)
+        )[:, :, ::self.stride, ::self.stride]
+
         if self.pooling == "max":
-            self.max_indices = np.zeros(
-                (batch_size, num_maps, output_h, output_w, 2),
-                dtype=np.intp
+            flat = windows.reshape(*windows.shape[:4], self.kernel_size ** 2)
+            self.argmax = flat.argmax(axis=-1)
+            output = flat.max(axis=-1)
+        elif self.pooling == "average":
+            # Exclude padded cells from the mean
+            valid_mask = np.pad(
+                np.ones((img_h, img_w)),
+                ((self.pad_top, pad_bottom), (self.pad_left, pad_right)),
             )
-
-        for b in range(batch_size):
-            for m in range(num_maps):
-                padded_map = np.pad(
-                    X[b, m],
-                    ((self.pad_top, pad_bottom), (self.pad_left, pad_right)),
-                    constant_values=pad_value
-                )
-            output[b, m] = self._apply_filter(padded_map, output_h, output_w, valid_mask, b, m)
+            self.count = sliding_window_view(
+                valid_mask, (self.kernel_size, self.kernel_size)
+            )[::self.stride, ::self.stride].sum(axis=(-2, -1))
+            output = windows.sum(axis=(-2, -1)) / self.count
         
         return output
     
@@ -65,45 +75,45 @@ class PoolingLayer(Layer):
         if self.input_shape is None:
             raise RuntimeError("forward() must be called before backward()")
 
-        batch_size, num_maps, img_h, img_w = self.input_shape
-        output_h = (img_h - self.kernel_size) // self.stride + 1
-        output_w = (img_w - self.kernel_size) // self.stride + 1
-        expected_shape = (batch_size, num_maps, output_h, output_w)
+        batch_size, num_maps = self.input_shape[:2]
+        pad_h, pad_w = self.padded_shape[2:]
+        out_h = (pad_h - self.kernel_size) // self.stride + 1
+        out_w = (pad_w - self.kernel_size) // self.stride + 1
+        expected_shape = (batch_size, num_maps, out_h, out_w)
         if gradient.shape != expected_shape:
             raise ValueError(f"Expected gradient shape {expected_shape}, got {gradient.shape}")
 
-        input_grad = np.zeros(self.input_shape)
-        for b in range(batch_size):
-            for m in range(num_maps):
-                for i in range(output_h):
-                    for j in range(output_w):
-                        grad = gradient[b, m, i, j]
+        if self.pooling == "max":
+            # Absolute row/col of each window's max
+            rows = (np.arange(out_h) * self.stride)[None, None, :, None] + self.argmax // self.kernel_size
+            cols = (np.arange(out_w) * self.stride)[None, None, None, :] + self.argmax % self.kernel_size
+            batch_idx = np.arange(batch_size)[:, None, None, None]
+            map_idx = np.arange(num_maps)[None, :, None, None]
+            flat_idx = ((batch_idx * num_maps + map_idx) * pad_h + rows) * pad_w + cols
+            d_padded = np.bincount(
+                flat_idx.ravel(), weights=gradient.ravel(), minlength=batch_size * num_maps * pad_h * pad_w
+            ).reshape(batch_size, num_maps, pad_h, pad_w)
+        elif self.pooling == "average":
+            d_padded = np.zeros(self.padded_shape)
+            share = gradient / self.count  # Each real cell gets grad / count
+            for i in range(self.kernel_size):
+                for j in range(self.kernel_size):
+                    d_padded[
+                        :,
+                        :,
+                        i:(i + self.stride * out_h):self.stride,
+                        j:(j + self.stride * out_w):self.stride
+                    ] += share
 
-                        h = i * self.stride - self.pad_top
-                        w = j * self.stride - self.pad_left
-                        h_start = max(h, 0)
-                        w_start = max(w, 0)
-                        h_end = min(h + self.kernel_size, img_h)
-                        w_end = min(w + self.kernel_size, img_w)
-
-                        if self.pooling == "max":
-                            max_h, max_w = self.max_indices[b, m, i, j]
-                            input_grad[b, m, max_h, max_w] += grad
-                        elif self.pooling == "average":
-                            count = (h_end - h_start) * (w_end - w_start)
-                            if count > 0:
-                                input_grad[
-                                    b, m, h_start:h_end, w_start:w_end
-                                ] += grad / count
-
-        return input_grad
+        H, W = self.input_shape[2:]
+        return d_padded[:, :, self.pad_top:self.pad_top + H, self.pad_left:self.pad_left + W]
 
     def _get_padding(self, input_h: int, input_w: int) -> tuple:
         if self.padding == "same":
-            output_h = int(np.ceil(input_h / self.stride))
-            output_w = int(np.ceil(input_w / self.stride))
-            pad_h = max(0, (output_h - 1) * self.stride + self.kernel_size - input_h)
-            pad_w = max(0, (output_w - 1) * self.stride + self.kernel_size - input_w)
+            out_h = int(np.ceil(input_h / self.stride))
+            out_w = int(np.ceil(input_w / self.stride))
+            pad_h = max(0, (out_h - 1) * self.stride + self.kernel_size - input_h)
+            pad_w = max(0, (out_w - 1) * self.stride + self.kernel_size - input_w)
             pad_top = pad_h // 2
             pad_bottom = pad_h - pad_top
             pad_left = pad_w // 2
@@ -117,17 +127,17 @@ class PoolingLayer(Layer):
     def _apply_filter(
             self,
             image: np.ndarray,
-            output_h: int,
-            output_w: int,
+            out_h: int,
+            out_w: int,
             valid_mask: np.ndarray,
             batch_idx: int,
             map_idx: int
     ) -> np.ndarray:
         img_h, img_w = image.shape
-        output = np.zeros((output_h, output_w), dtype=float)
+        output = np.zeros((out_h, out_w), dtype=float)
 
-        for i in range(output_h):
-            for j in range(output_w):
+        for i in range(out_h):
+            for j in range(out_w):
                 h = i * self.stride
                 w = j * self.stride
 
