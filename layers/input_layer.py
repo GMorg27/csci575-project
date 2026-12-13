@@ -32,7 +32,7 @@ class InputLayer():
         resized = cv2.resize(
             image,
             (new_w, new_h),
-            interpolation=cv2.INTER_AREA if scale > 1 else cv2.INTER_LINEAR
+            interpolation=cv2.INTER_LINEAR if scale > 1 else cv2.INTER_AREA
         )
 
         # Center resized image within dimensions

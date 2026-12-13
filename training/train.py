@@ -48,6 +48,12 @@ if __name__ == "__main__":
 
     model.train(X_train, y_train)
 
+    train_pred = model.forward(X_train, training=False)
+    train_pred_labels = np.argmax(train_pred, axis=1)
+    y_train_labels = np.argmax(y_train, axis=1)
+    train_accuracy = accuracy_score(y_train_labels, train_pred_labels)
+    print(f"Train accuracy: {train_accuracy:.4f}")
+
     test_pred = model.forward(X_test, training=False)
     test_pred_labels = np.argmax(test_pred, axis=1)
     y_test_labels = np.argmax(y_test, axis=1)
@@ -55,7 +61,7 @@ if __name__ == "__main__":
     print(f"Test accuracy: {test_accuracy:.4f}")
 
     val_pred = model.forward(X_val, training=False)
-    val_pred_labels = np.argmax(test_pred, axis=1)
-    y_val_labels = np.argmax(y_test, axis=1)
+    val_pred_labels = np.argmax(val_pred, axis=1)
+    y_val_labels = np.argmax(y_val, axis=1)
     val_accuracy = accuracy_score(y_val_labels, val_pred_labels)
     print(f"Validation accuracy: {val_accuracy:.4f}")

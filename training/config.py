@@ -10,6 +10,7 @@ class Config:
         self.test_split: float = 0.0
         self.val_split: float = 0.0
         self.labels: list = []
+        self.drop_suffixes: list = []
         self.keywords: list = []
         self.learning_rate: float = 0.0
         self.epochs: int = 0
@@ -21,6 +22,8 @@ class Config:
                 config = json.load(file)
                 if "labels" in config:
                     self.labels = config["labels"]
+                if "drop_suffixes" in config:
+                    self.drop_suffixes = config["drop_suffixes"]
                 if "keywords" in config:
                     self.keywords = config["keywords"]
                 if "test_split" in config:
@@ -38,6 +41,9 @@ class Config:
 
     def get_labels(self) -> list:
         return self.labels
+
+    def get_drop_suffixes(self) -> list:
+        return self.drop_suffixes
 
     def get_keywords(self) -> list:
         return self.keywords

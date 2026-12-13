@@ -99,7 +99,7 @@ class FullyConnectedLayer(TrainableLayer):
 
         if isinstance(dropout, numbers.Real) and 0 <= dropout < 1:
             self.dropout = dropout
-        elif "dropout" in self.config and isinstance(self.config["dropout"], numbers.Real) and 0 < self.config["dropout"] < 1:
+        elif "dropout" in self.config and isinstance(self.config["dropout"], numbers.Real) and 0 <= self.config["dropout"] < 1:
             self.dropout = self.config["dropout"]
         else:
             raise ValueError("Fully connected layer dropout config not valid")

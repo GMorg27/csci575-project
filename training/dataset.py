@@ -8,9 +8,10 @@ from layers.input_layer import InputLayer, is_image_path
 
 
 class Dataset():
-    def __init__(self, img_dir: str, labels: list = None, keywords: list = None):
+    def __init__(self, img_dir: str, labels: list = None, drop_suffixes: list = None, keywords: list = None):
         self.img_dir: str = img_dir
         self.labels: list = []
+        self.drop_suffixes: list = []
         self.label_indices: dict = {}
         self.keywords: list = []
         self.paths: list = []
@@ -24,6 +25,11 @@ class Dataset():
         self.label_indices = {
             label: i for i, label in enumerate(self.labels)
         }
+
+        if drop_suffixes is None:
+            self.drop_suffixes = [s.lower() for s in training_config.get_drop_suffixes()]
+        else:
+            self.drop_suffixes = [s.lower() for s in drop_suffixes]
 
         if keywords is None:
             self.keywords = [k.lower() for k in training_config.get_keywords()]
@@ -84,6 +90,16 @@ class Dataset():
         self.path_strata = []
         for path in img_paths:
             filename = Path(path).stem.lower()
+
+            # Do not include files that end with specified substrings
+            include = True
+            for suffix in self.drop_suffixes:
+                if filename.endswith(suffix):
+                    include = False
+                    break
+            if not include:
+                continue
+
             strata = ""
             for label in self.labels:
                 if label in filename:
