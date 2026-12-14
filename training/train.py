@@ -37,10 +37,6 @@ def build_model(learning_rate: float) -> Model:
             ConvolutionalLayer(16),
             ActivationLayer(activation="relu"),
             PoolingLayer(),
-            # Third convolutional block
-            ConvolutionalLayer(16),
-            ActivationLayer(activation="relu"),
-            PoolingLayer(),
             # Classification layers
             FlatteningLayer(),
             FullyConnectedLayer(2048),
