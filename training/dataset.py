@@ -8,14 +8,16 @@ from layers.input_layer import InputLayer, is_image_path
 
 
 class Dataset():
-    def __init__(self, img_dir: str, labels: list = None, drop_suffixes: list = None, keywords: list = None):
+    def __init__(self, img_dir: str, labels: list = None, drop_suffixes: list = None, no_train_keywords: list = None):
         self.img_dir: str = img_dir
         self.labels: list = []
         self.drop_suffixes: list = []
+        self.no_train_keywords: list = []
         self.label_indices: dict = {}
         self.paths: list = []
         self.path_labels: dict = {}
         self.path_subjects: list = []
+        self.no_train_paths: set = set()
 
         if labels is None:
             self.labels = [l.lower() for l in training_config.get_labels()]
@@ -29,6 +31,11 @@ class Dataset():
             self.drop_suffixes = [s.lower() for s in training_config.get_drop_suffixes()]
         else:
             self.drop_suffixes = [s.lower() for s in drop_suffixes]
+
+        if no_train_keywords is None:
+            self.no_train_keywords = [k.lower() for k in training_config.get_no_train_keywords()]
+        else:
+            self.no_train_keywords = [k.lower() for k in no_train_keywords]
 
         self._load_paths()
 
@@ -99,8 +106,9 @@ class Dataset():
     ) -> tuple:
         def load(idx: int):
             selected = paths[idx].tolist()
-            X = np.array([input_layer.forward(p) for p in selected])
-            y = self._encode_labels(selected)
+            filtered = [path for path in selected if path not in self.no_train_paths]
+            X = np.array([input_layer.forward(p) for p in filtered])
+            y = self._encode_labels(filtered)
             return X, y
 
         X_train, y_train = load(train_idx)
@@ -123,12 +131,17 @@ class Dataset():
         self.paths = []
         self.path_labels = {}
         self.path_subjects = []
+        self.no_train_paths = set()
         for path in img_paths:
             filename = Path(path).stem.lower()
 
             # Do not include files that end with specified substrings
             if any(filename.endswith(suffix) for suffix in self.drop_suffixes):
                 continue
+
+            # Prevent files with certain keywords from being used in training
+            if any(keyword in filename for keyword in self.no_train_keywords):
+                self.no_train_paths.add(filename)
 
             for label in self.labels:
                 if label in filename:

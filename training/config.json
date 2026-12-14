@@ -1,6 +1,7 @@
 {
     "labels": ["neutral", "happy", "sad", "angry"],
     "drop_suffixes": ["_2", "_4"],
+    "no_train_keywords": ["sunglasses"],
     "test_split": 0.2,
     "val_split": 0.2,
     "folds": 5,

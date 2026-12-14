@@ -11,6 +11,7 @@ class Config:
         self.val_split: float = 0.0
         self.labels: list = []
         self.drop_suffixes: list = []
+        self.no_train_keywords: list = []
         self.learning_rate: float = 0.0
         self.folds: int = 0
         self.epochs: int = 0
@@ -24,6 +25,8 @@ class Config:
                     self.labels = config["labels"]
                 if "drop_suffixes" in config:
                     self.drop_suffixes = config["drop_suffixes"]
+                if "no_train_keywords" in config:
+                    self.no_train_keywords = config["no_train_keywords"]
                 if "test_split" in config:
                     self.test_split = config["test_split"]
                 if "val_split" in config:
@@ -44,6 +47,9 @@ class Config:
 
     def get_drop_suffixes(self) -> list:
         return self.drop_suffixes
+
+    def get_no_train_keywords(self) -> list:
+        return self.no_train_keywords
 
     def get_test_split(self) -> float:
         return self.test_split
