@@ -39,7 +39,7 @@ def build_model(learning_rate: float) -> Model:
             PoolingLayer(),
             # Classification layers
             FlatteningLayer(),
-            FullyConnectedLayer(2048),
+            FullyConnectedLayer(4096),
             ActivationLayer(activation="relu"),
             FullyConnectedLayer(64, num_neurons=4, dropout=0),
             ActivationLayer(activation="softmax")
