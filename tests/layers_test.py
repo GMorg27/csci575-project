@@ -24,7 +24,7 @@ if __name__ == "__main__":
         sys.exit(1)
 
     path = sys.argv[1]
-    input_layer = InputLayer()
+    input_layer = InputLayer(width=64, height=64)
     input_output = input_layer.forward(path)
     visualize(input_output[0], "Input layer")
 

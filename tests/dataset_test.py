@@ -9,7 +9,7 @@ if __name__ == "__main__":
         print("Usage: python -m tests.dataset_test <dataset_path>")
         sys.exit(1)
 
-    input_layer = InputLayer()
+    input_layer = InputLayer(width=64, height=64)
     dataset = Dataset(sys.argv[1])
 
     print(f"{len(dataset.get_paths())} paths")

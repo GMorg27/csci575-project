@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.metrics import precision_recall_fscore_support
 
 from layers.layer import Layer
 from layers.trainable_layer import TrainableLayer
@@ -8,7 +9,14 @@ from training.sgd_optimizer import SGDOptimizer
 
 
 class Model():
-    def __init__(self, layers: list = None, loss: Loss = None, optimizer: SGDOptimizer = None):
+    def __init__(
+        self,
+        layers: list = None,
+        loss: Loss = None,
+        optimizer: SGDOptimizer = None,
+        random_state: int = 42
+    ):
+        self.rng = np.random.default_rng(random_state)
         self.layers: list = layers or []
         self.loss: Loss = loss
         self.optimizer: SGDOptimizer = optimizer
@@ -37,8 +45,10 @@ class Model():
         X_train: np.ndarray,
         y_train: np.ndarray,
         epochs: int = None,
-        batch_size: int = None
-    ):
+        batch_size: int = None,
+        X_val: np.ndarray = None,
+        y_val: np.ndarray = None
+    ) -> dict:
         if self.loss is None or self.optimizer is None:
             raise ValueError("Loss function and optimizer required")
         
@@ -55,46 +65,66 @@ class Model():
         if X_train.shape[0] != y_train.shape[0]:
             raise ValueError("X_train and y_train lengths must match")
 
+        metrics = {
+            "train_acc": [],
+            "train_precision": [],
+            "train_recall": [],
+            "train_f1": [],
+            "val_acc": [],
+            "val_precision": [],
+            "val_recall": [],
+            "val_f1": []
+        }
+
         num_samples = X_train.shape[0]
         for epoch in range(epochs):
             # Shuffle training data
-            indices = np.random.permutation(num_samples)
+            indices = self.rng.permutation(num_samples)
             X_shuffled = X_train[indices]
             y_shuffled = y_train[indices]
 
             epoch_loss = 0.0
-            num_batches = 0
+            epoch_true, epoch_pred = [], []
             for i in range(0, num_samples, batch_size):
                 X_batch = X_shuffled[i:i+batch_size]
                 y_batch = y_shuffled[i:i+batch_size]
-                batch_loss = self._train_step(X_batch, y_batch)
+                y_pred, batch_loss = self._train_step(X_batch, y_batch)
                 epoch_loss += batch_loss * X_batch.shape[0]
-                num_batches += 1
-                print(f"Batch {num_batches} - Loss: {batch_loss:.4f}")
+                epoch_true.append(y_batch.argmax(axis=1))
+                epoch_pred.append(y_pred.argmax(axis=1))
+
+            # Compute training metrics
+            y_true, y_hat = np.concatenate(epoch_true), np.concatenate(epoch_pred)
+            p, r, f1, _ = precision_recall_fscore_support(
+                y_true, y_hat, average="macro", zero_division=0
+            )
+            metrics["train_acc"].append((y_true == y_hat).mean())
+            metrics["train_precision"].append(p)
+            metrics["train_recall"].append(r)
+            metrics["train_f1"].append(f1)
+
+            # Compute validation metrics
+            if X_val is not None and y_val is not None:
+                val_prob = self.forward(X_val, training=False)
+                y_true, y_hat = y_val.argmax(axis=1), val_prob.argmax(axis=1)
+                p, r, f1, _ = precision_recall_fscore_support(
+                    y_true, y_hat, average="macro", zero_division=0
+                )
+                metrics["val_acc"].append((y_true == y_hat).mean())
+                metrics["val_precision"].append(p)
+                metrics["val_recall"].append(r)
+                metrics["val_f1"].append(f1)
 
             epoch_loss /= num_samples
             print(f"Epoch {epoch + 1}/{epochs} - Loss: {epoch_loss:.4f}")
 
-    def _train_step(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:
+        return metrics
+
+    def _train_step(self, X: np.ndarray, y: np.ndarray) -> tuple:
         y_pred = self.forward(X)
         batch_loss = self.loss.forward(y, y_pred)
         gradient = self.loss.backward()
         self.backward(gradient)
         self.optimizer.update(self.layers)
-        return batch_loss
-
-    def _zero_gradients(self):
-        for layer in self.layers:
-            if isinstance(layer, TrainableLayer):
-                layer.zero_gradients()
-
-    def _accumulate_gradients(self):
-        for layer in self.layers:
-            if isinstance(layer, TrainableLayer):
-                layer.accumulate_gradients()
-
-    def _average_gradients(self, batch_size: int):
-        for layer in self.layers:
-            if isinstance(layer, TrainableLayer):
-                layer.average_gradients(batch_size)
+        return y_pred, batch_loss
     

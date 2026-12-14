@@ -21,6 +21,6 @@
     },
     "fully_connected": {
         "num_neurons": 64,
-        "dropout": 0.3
+        "dropout": 0.5
     }
 }

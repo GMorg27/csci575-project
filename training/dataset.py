@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import numpy as np
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 
 from training.config import training_config
 from layers.input_layer import InputLayer, is_image_path
@@ -13,7 +13,6 @@ class Dataset():
         self.labels: list = []
         self.drop_suffixes: list = []
         self.label_indices: dict = {}
-        self.keywords: list = []
         self.paths: list = []
         self.path_labels: dict = {}
         self.path_subjects: list = []
@@ -31,11 +30,6 @@ class Dataset():
         else:
             self.drop_suffixes = [s.lower() for s in drop_suffixes]
 
-        if keywords is None:
-            self.keywords = [k.lower() for k in training_config.get_keywords()]
-        else:
-            self.keywords = [k.lower() for k in keywords]
-
         self._load_paths()
 
     def split(
@@ -43,7 +37,6 @@ class Dataset():
         input_layer: InputLayer,
         test_split: float = None,
         val_split: float = None,
-        stratify: bool = True,
         random_state: int = 42
     ) -> tuple:
         if test_split is None or test_split <= 0 or test_split >= 1:
@@ -61,23 +54,65 @@ class Dataset():
         # Hold out validation subjects
         splitter = GroupShuffleSplit(n_splits=1, test_size=val_split, random_state=random_state)
         train_rel, val_rel = next(splitter.split(paths[train_val_idx], groups=subjects[train_val_idx]))
+        train_idx = train_val_idx[train_rel]
+        val_idx = train_val_idx[val_rel]
 
-        train_paths = paths[train_val_idx][train_rel].tolist()
-        val_paths = paths[train_val_idx][val_rel].tolist()
-        test_paths = paths[test_idx].tolist()
+        return self._load_split(input_layer, paths, train_idx, val_idx, test_idx)
 
-        # Process each image through input layer
-        X_train = np.array([input_layer.forward(path) for path in train_paths])
-        X_val = np.array([input_layer.forward(path) for path in val_paths])
-        X_test = np.array([input_layer.forward(path) for path in test_paths])
-        y_train = self._encode_labels(train_paths)
-        y_val = self._encode_labels(val_paths)
-        y_test = self._encode_labels(test_paths)
+    def folds(
+        self,
+        input_layer: InputLayer,
+        n_splits: int = None,
+        val_split: float = None,
+        random_state: int = 42 
+    ):
+        if n_splits is None:
+            n_splits = training_config.get_folds()
+        if val_split is None or val_split <= 0 or val_split >= 1:
+            val_split = training_config.get_val_split()
 
+        paths = np.array(self.paths)
+        subjects = np.array(self.path_subjects)
+
+        if n_splits > len(np.unique(subjects)):
+            raise ValueError(f"n_splits exceeds the {len(np.unique(subjects))} subjects available")
+
+        gkf = GroupKFold(n_splits=n_splits)
+        for train_val_idx, test_idx in gkf.split(paths, groups=subjects):
+            # Hold out validation subjects from this fold's training portion
+            splitter = GroupShuffleSplit(n_splits=1, test_size=val_split, random_state=random_state)
+            train_rel, val_rel = next(
+                splitter.split(paths[train_val_idx], groups=subjects[train_val_idx])
+            )
+            train_idx = train_val_idx[train_rel]
+            val_idx = train_val_idx[val_rel]
+
+            yield self._load_split(input_layer, paths, train_idx, val_idx, test_idx)
+
+    def _load_split(
+        self,
+        input_layer: InputLayer,
+        paths: np.ndarray,
+        train_idx: np.ndarray,
+        val_idx: np.ndarray,
+        test_idx: np.ndarray
+    ) -> tuple:
+        def load(idx: int):
+            selected = paths[idx].tolist()
+            X = np.array([input_layer.forward(p) for p in selected])
+            y = self._encode_labels(selected)
+            return X, y
+
+        X_train, y_train = load(train_idx)
+        X_val, y_val = load(val_idx)
+        X_test, y_test = load(test_idx)
         return X_train, y_train, X_val, y_val, X_test, y_test
 
     def get_paths(self) -> list:
         return self.paths
+
+    def get_labels(self) -> list:
+        return self.labels
 
     def _load_paths(self):
         dir_path = Path(self.img_dir)

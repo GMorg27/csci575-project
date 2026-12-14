@@ -1,10 +1,10 @@
 {
     "labels": ["neutral", "happy", "sad", "angry"],
     "drop_suffixes": ["_2", "_4"],
-    "keywords": ["sunglasses"],
     "test_split": 0.2,
     "val_split": 0.2,
-    "learning_rate": 0.1,
+    "folds": 5,
+    "learning_rate": 0.01,
     "epochs": 50,
     "batch_size": 16
 }
