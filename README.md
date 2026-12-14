@@ -55,10 +55,14 @@ Specify training parameters in `training/config.json`. This includes the labels 
 By default, images from the dataset ending in "_2" or "_4" are not included, as they are lower-resolution versions of existing images.
 
 #### Files
-- `training/train.py` - The training suite entry point. Builds and trains a model and produces the following evaluation metrics: accuracy, precision, recall, f1-score, confusion matrix.
+- `training/train.py` - The training suite entry point. Builds and trains a model and produces the following evaluation metrics: accuracy, precision, recall, f1-score, confusion matrix. Each metric is averaged over multiple folds.
 - `training/dataset.py` - Recursively reads all file paths in the dataset directory and splits them into train/validation/test sets, grouped by the subjects' names. Passes the paths through the input layer.
 - `training/model.py` - Encapsulates a list of layers and performs training steps.
 - `training/sgd_optimizer.py` - Stochastic gradient descent (SGD) optimizer used by the `Model` class to train
+
+#### Default Model
+The current configuration of the model in `training/train.py` is shown below:
+![Diagram of default model layers](layer-diagram.png)
 
 
 ## How to Use
@@ -83,4 +87,4 @@ python -m training.train ./dataset/
 ```
 - Adjust training parameters in `training/config.json`. You may want to try out changing `learning_rate`, `epochs`, and `batch_size`.
 - To remove face images with sunglasses from training, add "sunglasses" to the "no_train_keywords" list in `training/config.json`.
-- The model to be trained is built on line 74 of `training/train.py`. If you want to adjust the model itself, you can customize the list of layers here. Each layer's hyperparameters can be specified in its constructor, or hyperparameter defaults can be set in `layers/config.json`.
+- The model to be trained is built within `build_model()` in `training/train.py` (line 29). If you want to adjust the model itself, you can customize the list of layers here. Each layer's hyperparameters can be specified in its constructor, or hyperparameter defaults can be set in `layers/config.json`.

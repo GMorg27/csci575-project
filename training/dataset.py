@@ -104,14 +104,16 @@ class Dataset():
         val_idx: np.ndarray,
         test_idx: np.ndarray
     ) -> tuple:
-        def load(idx: int):
+        def load(idx: int, train: bool = False):
             selected = paths[idx].tolist()
-            filtered = [path for path in selected if path not in self.no_train_paths]
+            filtered = [
+                path for path in selected if path not in self.no_train_paths
+            ] if train else selected
             X = np.array([input_layer.forward(p) for p in filtered])
             y = self._encode_labels(filtered)
             return X, y
 
-        X_train, y_train = load(train_idx)
+        X_train, y_train = load(train_idx, train=True)
         X_val, y_val = load(val_idx)
         X_test, y_test = load(test_idx)
         return X_train, y_train, X_val, y_val, X_test, y_test
@@ -141,7 +143,7 @@ class Dataset():
 
             # Prevent files with certain keywords from being used in training
             if any(keyword in filename for keyword in self.no_train_keywords):
-                self.no_train_paths.add(filename)
+                self.no_train_paths.add(path)
 
             for label in self.labels:
                 if label in filename:

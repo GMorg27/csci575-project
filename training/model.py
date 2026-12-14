@@ -44,24 +44,17 @@ class Model():
         self,
         X_train: np.ndarray,
         y_train: np.ndarray,
-        epochs: int = None,
-        batch_size: int = None,
+        epochs: int,
+        batch_size: int,
         X_val: np.ndarray = None,
         y_val: np.ndarray = None
     ) -> dict:
         if self.loss is None or self.optimizer is None:
             raise ValueError("Loss function and optimizer required")
-        
-        if epochs is None:
-            epochs = training_config.get_epochs()
         if not isinstance(epochs, int) or epochs <= 0:
             raise ValueError("epochs must be a positive integer")
-        
-        if batch_size is None:
-            batch_size = training_config.get_batch_size()
         if not isinstance(batch_size, int) or batch_size <= 0:
             raise ValueError("batch_size must be a positive integer")
-
         if X_train.shape[0] != y_train.shape[0]:
             raise ValueError("X_train and y_train lengths must match")
 
